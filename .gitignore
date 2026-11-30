@@ -1,0 +1,12 @@
+# 构建产物
+[Bb]in/
+[Oo]bj/
+
+# IDE
+.vs/
+*.user
+*.suo
+
+# 本地文件
+.screenshots/
+_DuplicatesQuarantine/
