@@ -13,17 +13,48 @@
         </Grid.RowDefinitions>
 
         <!-- 工具栏 -->
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
-            <TextBlock Text="扫描根" VerticalAlignment="Center" Margin="0,0,8,0"/>
-            <TextBox Width="380" Height="26" VerticalContentAlignment="Center"
-                     Text="{Binding RootPath, UpdateSourceTrigger=PropertyChanged}"/>
-            <Button Content="开始扫描" Command="{Binding StartCommand}" Margin="8,0,0,0" Padding="14,3"/>
-            <Button Content="取消" Command="{Binding CancelCommand}" Margin="8,0,0,0" Padding="14,3"/>
-            <Button Content="打开隔离区" Command="{Binding OpenQuarantineCommand}" Margin="8,0,0,0" Padding="14,3"/>
-            <Button Content="移出到隔离区" Command="{Binding QuarantineCommand}" Margin="8,0,0,0" Padding="14,3"/>
-            <ComboBox Width="96" Height="26" Margin="16,0,0,0" VerticalContentAlignment="Center"
-                      ItemsSource="{Binding KindFilters}" SelectedItem="{Binding Filter}"/>
-        </StackPanel>
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Text="扫描目录" VerticalAlignment="Center" Margin="0,0,8,0"/>
+
+            <Border Grid.Column="1" BorderBrush="#DCDFE4" BorderThickness="1" Padding="4" MinHeight="30">
+                <ItemsControl ItemsSource="{Binding Roots}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#EEF2F6" CornerRadius="3" Padding="6,2" Margin="2">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                    <Button Content="×" Width="18" Height="18" Padding="0" BorderThickness="0"
+                                            Background="Transparent" Foreground="#6B7280"
+                                            Command="{Binding DataContext.RemoveRootCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding}"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0">
+                <Button Content="添加目录" Command="{Binding AddRootsCommand}" Padding="12,3"/>
+                <Button Content="开始扫描" Command="{Binding StartCommand}" Margin="8,0,0,0" Padding="14,3"/>
+                <Button Content="取消" Command="{Binding CancelCommand}" Margin="8,0,0,0" Padding="14,3"/>
+                <Button Content="移出到隔离区" Command="{Binding QuarantineCommand}" Margin="8,0,0,0" Padding="14,3"/>
+                <Button Content="打开隔离区" Command="{Binding OpenQuarantineCommand}" Margin="8,0,0,0" Padding="14,3"/>
+                <ComboBox Width="96" Height="26" Margin="8,0,0,0" VerticalContentAlignment="Center"
+                          ItemsSource="{Binding KindFilters}" SelectedItem="{Binding Filter}"/>
+            </StackPanel>
+        </Grid>
 
         <TextBlock Grid.Row="1" Text="{Binding Summary}" Foreground="#444444" Margin="0,0,0,8"/>
 

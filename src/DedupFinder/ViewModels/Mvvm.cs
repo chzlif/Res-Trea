@@ -21,6 +21,28 @@ public abstract class ObservableObject : INotifyPropertyChanged
     }
 }
 
+public sealed class RelayCommand<T> : ICommand
+{
+    private readonly Action<T> _action;
+    private readonly Func<T, bool>? _canExecute;
+
+    public RelayCommand(Action<T> action, Func<T, bool>? canExecute = null)
+    {
+        _action = action;
+        _canExecute = canExecute;
+    }
+
+    public bool CanExecute(object? parameter) => _canExecute?.Invoke((T)parameter!) ?? true;
+
+    public void Execute(object? parameter) => _action((T)parameter!);
+
+    public event EventHandler? CanExecuteChanged
+    {
+        add => CommandManager.RequerySuggested += value;
+        remove => CommandManager.RequerySuggested -= value;
+    }
+}
+
 public sealed class RelayCommand : ICommand
 {
     private readonly Action? _action;

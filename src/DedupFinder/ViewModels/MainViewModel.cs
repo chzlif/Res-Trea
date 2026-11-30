@@ -1,9 +1,11 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using DedupFinder.Models;
 using DedupFinder.Services;
 using DedupFinder.Views;
+using Microsoft.Win32;
 
 namespace DedupFinder.ViewModels;
 
@@ -20,7 +22,16 @@ public sealed class MainViewModel : ObservableObject
         CancelCommand = new RelayCommand(() => _cts?.Cancel(), () => _isBusy);
         QuarantineCommand = new RelayCommand(QuarantineAsync, () => !_isBusy && _groups.Count > 0);
         OpenQuarantineCommand = new RelayCommand(OpenQuarantine);
+        AddRootsCommand = new RelayCommand(AddRoots);
+        RemoveRootCommand = new RelayCommand<string>(RemoveRoot);
     }
+
+    public RelayCommand AddRootsCommand { get; }
+
+    public RelayCommand<string> RemoveRootCommand { get; }
+
+    /// <summary>扫描目录，支持多选添加。</summary>
+    public ObservableCollection<string> Roots { get; } = new();
 
     public RelayCommand StartCommand { get; }
 
@@ -31,13 +42,6 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand OpenQuarantineCommand { get; }
 
     public IReadOnlyList<string> KindFilters { get; } = new[] { "全部", "图片", "视频", "文档", "音乐", "其他" };
-
-    private string _rootPath = "D:\\";
-    public string RootPath
-    {
-        get => _rootPath;
-        set => Set(ref _rootPath, value);
-    }
 
     private string _filter = "全部";
     public string Filter
@@ -83,7 +87,12 @@ public sealed class MainViewModel : ObservableObject
         try
         {
             var token = _cts.Token;
-            var roots = SplitRoots(RootPath);
+            var roots = Roots.ToArray();
+            if (roots.Length == 0)
+            {
+                Status = "请先添加扫描目录";
+                return;
+            }
 
             Status = "正在枚举文件…";
             var files = await Task.Run(() => FileScanner.Enumerate(roots, 1024, token).ToList(), token);
@@ -132,7 +141,7 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
 
-        var scanRoot = SplitRoots(RootPath).FirstOrDefault();
+        var scanRoot = Roots.FirstOrDefault();
         if (string.IsNullOrWhiteSpace(scanRoot) || !Directory.Exists(scanRoot))
         {
             Status = "扫描根不可用，无法创建隔离区";
@@ -231,7 +240,7 @@ public sealed class MainViewModel : ObservableObject
 
     private void OpenQuarantine()
     {
-        var root = SplitRoots(RootPath).FirstOrDefault();
+        var root = Roots.FirstOrDefault();
         if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root))
         {
             Status = "扫描根不可用，无法打开隔离区";
@@ -246,6 +255,33 @@ public sealed class MainViewModel : ObservableObject
         });
     }
 
-    private static string[] SplitRoots(string input)
-        => input.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    private void AddRoots()
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "选择扫描目录（可按住 Ctrl 多选）",
+            Multiselect = true
+        };
+
+        if (dialog.ShowDialog() != true) return;
+
+        foreach (var folder in dialog.FolderNames)
+        {
+            if (!Roots.Any(r => string.Equals(r, folder, StringComparison.OrdinalIgnoreCase)))
+            {
+                Roots.Add(folder);
+            }
+        }
+
+        Status = $"已选择 {Roots.Count} 个扫描目录";
+        CommandManager.InvalidateRequerySuggested();
+    }
+
+    private void RemoveRoot(string root)
+    {
+        if (string.IsNullOrEmpty(root)) return;
+
+        Roots.Remove(root);
+        Status = Roots.Count == 0 ? "请先添加扫描目录" : $"已选择 {Roots.Count} 个扫描目录";
+    }
 }
