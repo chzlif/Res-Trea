@@ -20,6 +20,7 @@
             <Button Content="开始扫描" Command="{Binding StartCommand}" Margin="8,0,0,0" Padding="14,3"/>
             <Button Content="取消" Command="{Binding CancelCommand}" Margin="8,0,0,0" Padding="14,3"/>
             <Button Content="打开隔离区" Command="{Binding OpenQuarantineCommand}" Margin="8,0,0,0" Padding="14,3"/>
+            <Button Content="移出到隔离区" Command="{Binding QuarantineCommand}" Margin="8,0,0,0" Padding="14,3"/>
             <ComboBox Width="96" Height="26" Margin="16,0,0,0" VerticalContentAlignment="Center"
                       ItemsSource="{Binding KindFilters}" SelectedItem="{Binding Filter}"/>
         </StackPanel>

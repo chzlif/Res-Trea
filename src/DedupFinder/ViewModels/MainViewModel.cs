@@ -1,7 +1,9 @@
 using System.IO;
+using System.Windows;
 using System.Windows.Input;
 using DedupFinder.Models;
 using DedupFinder.Services;
+using DedupFinder.Views;
 
 namespace DedupFinder.ViewModels;
 
@@ -16,12 +18,15 @@ public sealed class MainViewModel : ObservableObject
     {
         StartCommand = new RelayCommand(ScanAsync, () => !_isBusy);
         CancelCommand = new RelayCommand(() => _cts?.Cancel(), () => _isBusy);
+        QuarantineCommand = new RelayCommand(QuarantineAsync, () => !_isBusy && _groups.Count > 0);
         OpenQuarantineCommand = new RelayCommand(OpenQuarantine);
     }
 
     public RelayCommand StartCommand { get; }
 
     public RelayCommand CancelCommand { get; }
+
+    public RelayCommand QuarantineCommand { get; }
 
     public RelayCommand OpenQuarantineCommand { get; }
 
@@ -83,21 +88,26 @@ public sealed class MainViewModel : ObservableObject
             Status = "正在枚举文件…";
             var files = await Task.Run(() => FileScanner.Enumerate(roots, 1024, token).ToList(), token);
 
+            var cache = HashCache.Load(HashCache.DefaultPath);
+
             Status = $"已收集 {files.Count:N0} 个文件，正在计算哈希…";
-            var progress = new Progress<int>(done => Status = $"已比对 {done:N0} / {files.Count:N0}");
-            var groups = await DuplicateDetector.DetectAsync(files, Environment.ProcessorCount, progress, token);
+            var progress = new Progress<string>(text => Status = text);
+            var result = await DuplicateDetector.DetectAsync(files, Environment.ProcessorCount, cache, progress, token);
+
+            cache.SaveIfDirty(true);
 
             _groups.Clear();
-            _groups.AddRange(groups);
+            _groups.AddRange(result.Groups);
             RebuildRows();
 
-            var waste = groups.Sum(g => g.WasteBytes);
-            Summary = $"重复组 {groups.Count:N0} · 可释放 {FormatSize(waste)} · 文件 {files.Count:N0}";
+            var waste = result.Groups.Sum(g => g.WasteBytes);
+            Summary = $"重复组 {result.Groups.Count:N0} · 可释放 {SizeFormatter.Format(waste)} · " +
+                      $"文件 {files.Count:N0} · 缓存复用 {result.HashReused:N0} · 新算 {result.HashComputed:N0}";
             Status = "完成";
         }
         catch (OperationCanceledException)
         {
-            Status = "已取消";
+            Status = "已取消（已计算的哈希已写入缓存，下次扫描可续算）";
         }
         catch (Exception ex)
         {
@@ -112,18 +122,82 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>统一预览确认：先展示全部待操作内容，确认后才移入隔离区。</summary>
+    private async Task QuarantineAsync()
+    {
+        var visible = VisibleGroups().ToList();
+        if (visible.Count == 0)
+        {
+            Status = "没有可处理的重复组";
+            return;
+        }
+
+        var scanRoot = SplitRoots(RootPath).FirstOrDefault();
+        if (string.IsNullOrWhiteSpace(scanRoot) || !Directory.Exists(scanRoot))
+        {
+            Status = "扫描根不可用，无法创建隔离区";
+            return;
+        }
+
+        var batchRoot = QuarantineService.CreateBatchRoot(scanRoot);
+        var items = QuarantineService.BuildPlan(visible, batchRoot);
+        if (items.Count == 0)
+        {
+            Status = "当前筛选结果中没有需要移出的文件";
+            return;
+        }
+
+        var totalBytes = items.Sum(i => i.Size);
+        var subtitle = $"{items.Count:N0} 个文件 · 合计 {SizeFormatter.Format(totalBytes)} · 隔离区 {batchRoot}";
+
+        var preview = new PreviewViewModel(
+            "移入隔离区 — 预览确认",
+            subtitle,
+            items,
+            async (progress, token) =>
+            {
+                var (ok, fail) = await QuarantineService.ExecuteAsync(items, batchRoot, progress, token);
+                return $"完成：成功 {ok:N0}，失败 {fail:N0}。已生成 undo.json，可还原。";
+            });
+
+        var window = new PreviewWindow(preview) { Owner = Application.Current.MainWindow };
+        window.ShowDialog();
+
+        if (!preview.Executed) return;
+
+        var moved = new HashSet<string>(
+            items.Where(i => i.Status == "已移出").Select(i => i.SourcePath),
+            StringComparer.OrdinalIgnoreCase);
+
+        var remaining = _groups
+            .Select(g => new DuplicateGroup
+            {
+                Hash = g.Hash,
+                Files = g.Files.Where(f => !moved.Contains(f.FullPath)).ToList()
+            })
+            .Where(g => g.Files.Count > 1)
+            .ToList();
+
+        _groups.Clear();
+        _groups.AddRange(remaining);
+        RebuildRows();
+
+        Summary = $"重复组 {remaining.Count:N0} · 可释放 {SizeFormatter.Format(remaining.Sum(g => g.WasteBytes))} · 已移出 {moved.Count:N0} 个文件";
+        Status = $"已移出 {moved.Count:N0} 个文件到 {batchRoot}";
+    }
+
+    private IEnumerable<DuplicateGroup> VisibleGroups()
+        => Filter == "全部"
+            ? _groups
+            : _groups.Where(g => FileKindClassifier.ToDisplayName(g.Files[0].Kind) == Filter);
+
     private void RebuildRows()
     {
         var rows = new List<ResultRow>();
         var groupIndex = 0;
 
-        foreach (var group in _groups)
+        foreach (var group in VisibleGroups())
         {
-            if (Filter != "全部" && FileKindClassifier.ToDisplayName(group.Files[0].Kind) != Filter)
-            {
-                continue;
-            }
-
             groupIndex++;
             var band = (groupIndex - 1) % 2;
 
@@ -132,7 +206,7 @@ public sealed class MainViewModel : ObservableObject
                 IsGroupHeader = true,
                 GroupId = groupIndex,
                 ColorIndex = band,
-                HeaderText = $"组 #{groupIndex} · {group.Files.Count} 个副本 · 可释放 {FormatSize(group.WasteBytes)}"
+                HeaderText = $"组 #{groupIndex} · {group.Files.Count} 个副本 · 可释放 {SizeFormatter.Format(group.WasteBytes)}"
             });
 
             for (var i = 0; i < group.Files.Count; i++)
@@ -145,7 +219,7 @@ public sealed class MainViewModel : ObservableObject
                     ColorIndex = band,
                     Name = file.Name,
                     Path = file.FullPath,
-                    SizeText = FormatSize(file.Size),
+                    SizeText = SizeFormatter.Format(file.Size),
                     ModifiedText = file.Modified.ToString("yyyy-MM-dd HH:mm"),
                     ActionText = i == 0 ? "保留" : "移出"
                 });
@@ -174,19 +248,4 @@ public sealed class MainViewModel : ObservableObject
 
     private static string[] SplitRoots(string input)
         => input.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-    private static string FormatSize(long bytes)
-    {
-        string[] units = { "B", "KB", "MB", "GB", "TB" };
-        double value = bytes;
-        var unit = 0;
-
-        while (value >= 1024 && unit < units.Length - 1)
-        {
-            value /= 1024;
-            unit++;
-        }
-
-        return unit == 0 ? $"{bytes} B" : $"{value:0.#} {units[unit]}";
-    }
 }
