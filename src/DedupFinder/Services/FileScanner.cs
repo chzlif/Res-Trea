@@ -18,7 +18,8 @@ public static class FileScanner
     public static IEnumerable<FileEntry> Enumerate(
         IEnumerable<string> roots,
         long minSizeBytes,
-        CancellationToken token)
+        CancellationToken token,
+        ISet<FileKind>? allowedKinds = null)
     {
         var options = new EnumerationOptions
         {
@@ -38,6 +39,10 @@ public static class FileScanner
 
                 if (IsExcluded(path)) continue;
 
+                // 先按扩展名分类，未选中的类型直接跳过，不读取元数据
+                var kind = FileKindClassifier.Classify(path);
+                if (allowedKinds is not null && !allowedKinds.Contains(kind)) continue;
+
                 FileInfo info;
                 try
                 {
@@ -56,7 +61,7 @@ public static class FileScanner
                     info.Name,
                     size,
                     info.LastWriteTime,
-                    FileKindClassifier.Classify(path));
+                    kind);
             }
         }
     }

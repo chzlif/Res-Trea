@@ -2,7 +2,7 @@ namespace DedupFinder.Services;
 
 public static class SizeFormatter
 {
-    private static readonly string[] Units = { "B", "KB", "MB", "GB", "TB" };
+    private static readonly string[] Units = { "B", "K", "M", "G", "T" };
 
     public static string Format(long bytes)
     {
@@ -15,6 +15,6 @@ public static class SizeFormatter
             unit++;
         }
 
-        return unit == 0 ? $"{bytes} B" : $"{value:0.#} {Units[unit]}";
+        return unit == 0 ? $"{bytes}B" : $"{value:0.#}{Units[unit]}";
     }
 }

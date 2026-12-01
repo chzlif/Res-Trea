@@ -3,6 +3,9 @@ namespace DedupFinder.Models;
 /// <summary>内容完全一致的一组文件（L0 完全重复）。</summary>
 public sealed class DuplicateGroup
 {
+    /// <summary>组编号，与组内容绑定，排序后依然指向同一组。</summary>
+    public int Id { get; set; }
+
     public required string Hash { get; init; }
 
     public required IReadOnlyList<FileEntry> Files { get; init; }

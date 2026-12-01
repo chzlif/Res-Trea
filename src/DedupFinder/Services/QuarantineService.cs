@@ -12,6 +12,23 @@ public static class QuarantineService
     public static string CreateBatchRoot(string scanRoot)
         => Path.Combine(scanRoot, "_DuplicatesQuarantine", DateTime.Now.ToString("yyyyMMdd_HHmmss"));
 
+    public static string BuildTargetPath(string sourcePath, string batchRoot)
+    {
+        var rootLength = Path.GetPathRoot(sourcePath)?.Length ?? 0;
+        var relative = sourcePath.Length > rootLength ? sourcePath.Substring(rootLength) : Path.GetFileName(sourcePath);
+        return Path.Combine(batchRoot, relative);
+    }
+
+    public static PlanItem BuildItem(string path, long size, FileKind kind, string batchRoot)
+        => new()
+        {
+            SourcePath = path,
+            TargetPath = BuildTargetPath(path, batchRoot),
+            Size = size,
+            SizeText = SizeFormatter.Format(size),
+            Kind = FileKindClassifier.ToDisplayName(kind)
+        };
+
     public static IReadOnlyList<PlanItem> BuildPlan(IEnumerable<DuplicateGroup> groups, string batchRoot)
     {
         var items = new List<PlanItem>();

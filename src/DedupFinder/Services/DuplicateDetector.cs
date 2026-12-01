@@ -17,7 +17,8 @@ public static class DuplicateDetector
         int parallelism,
         HashCache? cache,
         IProgress<string>? progress,
-        CancellationToken token)
+        CancellationToken token,
+        bool useCache = true)
     {
         var candidates = files
             .GroupBy(f => f.Size)
@@ -45,7 +46,7 @@ public static class DuplicateDetector
 
                 string? hash = null;
 
-                if (cache is not null && cache.TryGet(file.FullPath, file.Size, file.Modified, out var cached))
+                if (useCache && cache is not null && cache.TryGet(file.FullPath, file.Size, file.Modified, out var cached))
                 {
                     hash = cached;
                     Interlocked.Increment(ref reused);
