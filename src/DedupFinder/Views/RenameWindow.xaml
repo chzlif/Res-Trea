@@ -1,0 +1,111 @@
+<Window x:Class="DedupFinder.Views.RenameWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="批量重命名" Height="660" Width="700"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
+        Background="#FFFFFF" FontFamily="Microsoft YaHei UI" FontSize="13">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="批量重命名" FontSize="15" FontWeight="SemiBold"/>
+        <TextBlock Grid.Row="1" Margin="0,6,0,12" Foreground="#6B7280" TextWrapping="Wrap"
+                   Text="按策略批量生成新文件名，预览确认后执行。目标名已存在时不会覆盖，按冲突策略处理。"/>
+
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <!-- 范围 -->
+                <TextBlock Text="范围" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <StackPanel Orientation="Horizontal">
+                    <CheckBox Content="包含子目录" IsChecked="{Binding Options.Recursive}" VerticalAlignment="Center"/>
+                    <TextBlock Text="仅扩展名" Margin="16,0,6,0" VerticalAlignment="Center" Foreground="#6B7280"/>
+                    <TextBox Width="160" Height="24" VerticalContentAlignment="Center"
+                             Text="{Binding Options.IncludeExtensions, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="留空=全部，如 mkv,mp4" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="#9CA3AF"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <TextBlock Text="排除通配符" VerticalAlignment="Center" Foreground="#6B7280"/>
+                    <TextBox Width="160" Margin="6,0,0,0" Height="24" VerticalContentAlignment="Center"
+                             Text="{Binding Options.ExcludePatterns, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="如 *.srt,*.nfo" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="#9CA3AF"/>
+                </StackPanel>
+
+                <!-- 名称清理 -->
+                <TextBlock Text="名称清理" FontWeight="SemiBold" Margin="0,16,0,8"/>
+                <StackPanel Orientation="Horizontal">
+                    <CheckBox Content="去除首尾空格" IsChecked="{Binding Options.TrimWhitespace}"/>
+                    <CheckBox Content="合并连续空格" IsChecked="{Binding Options.CollapseSpaces}" Margin="16,0,0,0"/>
+                    <CheckBox Content="空格转下划线" IsChecked="{Binding Options.SpacesToUnderscore}" Margin="16,0,0,0"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                    <CheckBox Content="替换特殊字符为 _ " IsChecked="{Binding Options.ReplaceSpecialChars}"/>
+                    <CheckBox Content="全角转半角" IsChecked="{Binding Options.FullWidthToHalfWidth}" Margin="16,0,0,0"/>
+                    <TextBlock Text="主名最大长度" Margin="16,0,6,0" VerticalAlignment="Center" Foreground="#6B7280"/>
+                    <TextBox Width="60" Height="24" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"
+                             Text="{Binding Options.MaxLength, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="0=不限" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="#9CA3AF"/>
+                </StackPanel>
+
+                <!-- 大小写 / 日期 / 扩展名 -->
+                <TextBlock Text="命名规则" FontWeight="SemiBold" Margin="0,16,0,8"/>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="大小写" VerticalAlignment="Center" Foreground="#6B7280"/>
+                    <ComboBox Width="120" Margin="6,0,16,0" ItemsSource="{Binding Options.CaseList}"
+                              DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Options.CaseMode}"/>
+                    <TextBlock Text="日期前缀" VerticalAlignment="Center" Foreground="#6B7280"/>
+                    <ComboBox Width="120" Margin="6,0,16,0" ItemsSource="{Binding Options.DatePrefixList}"
+                              DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Options.DatePrefix}"/>
+                    <TextBlock Text="扩展名" VerticalAlignment="Center" Foreground="#6B7280"/>
+                    <ComboBox Width="100" Margin="6,0,0,0" ItemsSource="{Binding Options.ExtensionCaseList}"
+                              DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Options.ExtensionCase}"/>
+                </StackPanel>
+
+                <!-- 序号 -->
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <CheckBox Content="添加序号" IsChecked="{Binding Options.SequenceEnabled}" VerticalAlignment="Center"/>
+                    <TextBlock Text="位数" Margin="16,0,6,0" VerticalAlignment="Center" Foreground="#6B7280"/>
+                    <TextBox Width="50" Height="24" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"
+                             Text="{Binding Options.SequenceWidth, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="起始" Margin="12,0,6,0" VerticalAlignment="Center" Foreground="#6B7280"/>
+                    <TextBox Width="60" Height="24" VerticalContentAlignment="Center" HorizontalContentAlignment="Center"
+                             Text="{Binding Options.SequenceStart, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="位置" Margin="12,0,6,0" VerticalAlignment="Center" Foreground="#6B7280"/>
+                    <ComboBox Width="90" ItemsSource="{Binding Options.SequencePositionList}"
+                              DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Options.SequencePosition}"/>
+                </StackPanel>
+
+                <!-- 冲突 -->
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <TextBlock Text="冲突处理" VerticalAlignment="Center" Foreground="#6B7280"/>
+                    <ComboBox Width="190" Margin="6,0,0,0" ItemsSource="{Binding Options.ConflictList}"
+                              DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding Options.ConflictPolicy}"/>
+                    <TextBlock Text="（目标已存在时绝不覆盖）" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="#9CA3AF"/>
+                </StackPanel>
+
+                <Border Background="#F8FAFC" BorderBrush="#E5E7EB" BorderThickness="1" CornerRadius="4"
+                        Padding="10,8" Margin="0,16,0,0">
+                    <TextBlock TextWrapping="Wrap" Foreground="#6B7280"
+                               Text="处理顺序：全角转半角 → 替换特殊字符 → 去首尾空格 → 合并空格/转下划线 → 截断长度 → 大小写 → 日期前缀 → 序号 → 扩展名大小写 → 冲突检测。路径超长、名称未变化或目标已存在的条目会在预览中标注并跳过。"/>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Row="3" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding Status}" Foreground="#6B7280" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button Content="关闭" IsCancel="True" Padding="18,4" MinWidth="80"/>
+                <Button Content="预览并执行" Command="{Binding PreviewCommand}"
+                        Padding="18,4" MinWidth="100" Margin="8,0,0,0"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

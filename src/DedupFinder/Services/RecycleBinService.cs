@@ -22,6 +22,24 @@ public static class RecycleBinService
         }
     }
 
+    /// <summary>把整个目录移入回收站（空文件夹清理使用）。</summary>
+    public static bool DeleteDirectory(string path)
+    {
+        try
+        {
+            Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(
+                path,
+                Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+
+            return !Directory.Exists(path);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static bool Restore(string originalPath)
     {
         try

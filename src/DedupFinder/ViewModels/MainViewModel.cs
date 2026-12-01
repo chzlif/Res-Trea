@@ -37,6 +37,10 @@ public sealed class MainViewModel : ObservableObject
         DeleteGroupCommand = new RelayCommand<ResultRow>(DeleteGroupAsync);
         OpenLocationCommand = new RelayCommand<ResultRow>(OpenLocation);
         DeleteFileCommand = new RelayCommand<ResultRow>(DeleteFileAsync);
+        OpenSettingsCommand = new RelayCommand(OpenSettings, () => !_isBusy);
+        OpenRuleDeleteCommand = new RelayCommand(OpenRuleDelete, () => !_isBusy);
+        OpenEmptyFolderCommand = new RelayCommand(OpenEmptyFolder, () => !_isBusy);
+        OpenRenameCommand = new RelayCommand(OpenRename, () => !_isBusy);
 
         foreach (var item in KindFilters)
         {
@@ -57,6 +61,17 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand<ResultRow> OpenLocationCommand { get; }
 
     public RelayCommand<ResultRow> DeleteFileCommand { get; }
+
+    public RelayCommand OpenSettingsCommand { get; }
+
+    public RelayCommand OpenRuleDeleteCommand { get; }
+
+    public RelayCommand OpenEmptyFolderCommand { get; }
+
+    public RelayCommand OpenRenameCommand { get; }
+
+    /// <summary>各类型的判重参数，打开参数设置窗口时编辑。</summary>
+    public DedupSettings Settings { get; } = DedupSettings.Load();
 
     /// <summary>扫描目录，支持多选添加。</summary>
     public ObservableCollection<string> Roots { get; } = new();
@@ -212,21 +227,16 @@ public sealed class MainViewModel : ObservableObject
             }
 
             Status = useCache ? "正在枚举文件（增量扫描）…" : "正在枚举文件（重新扫描，忽略缓存）…";
-            var kinds = KindFilters.First(f => f.Kind is null).IsSelected
-                ? null
-                : KindFilters.Where(f => f.IsSelected && f.Kind is not null)
-                             .Select(f => f.Kind!.Value)
-                             .ToHashSet();
 
             var files = await Task.Run(
-                () => FileScanner.Enumerate(roots, 1024, token, kinds).ToList(),
+                () => FileScanner.Enumerate(roots, Settings, token).ToList(),
                 token);
 
             var cache = HashCache.Load(HashCache.DefaultPath);
 
             Status = $"已收集 {files.Count:N0} 个文件，正在计算哈希…";
             var progress = new Progress<string>(text => Status = text);
-            var result = await DuplicateDetector.DetectAsync(files, Environment.ProcessorCount, cache, progress, token, useCache);
+            var result = await DuplicateDetector.DetectAsync(files, Environment.ProcessorCount, cache, progress, token, useCache, Settings);
 
             cache.SaveIfDirty(true);
 
@@ -240,9 +250,11 @@ public sealed class MainViewModel : ObservableObject
             }
             RebuildRows();
 
-            var waste = result.Groups.Sum(g => g.WasteBytes);
+            var waste = result.Groups.Where(g => g.IsVerified).Sum(g => g.WasteBytes);
+            var unverified = result.Groups.Count(g => !g.IsVerified);
             Summary = $"重复组 {result.Groups.Count:N0} · 可释放 {SizeFormatter.Format(waste)} · " +
-                      $"文件 {files.Count:N0} · 缓存复用 {result.HashReused:N0} · 新算 {result.HashComputed:N0}";
+                      $"文件 {files.Count:N0} · 缓存复用 {result.HashReused:N0} · 新算 {result.HashComputed:N0}" +
+                      (unverified > 0 ? $" · 未确认 {unverified:N0}" : string.Empty);
             Status = useCache ? "完成（增量扫描）" : "完成（重新扫描）";
         }
         catch (OperationCanceledException)
@@ -266,7 +278,7 @@ public sealed class MainViewModel : ObservableObject
     private async Task DeleteDuplicatesAsync()
     {
         var groups = VisibleGroups()
-            .Where(g => !_keptHashes.Contains(g.Hash))
+            .Where(g => g.IsVerified && !_keptHashes.Contains(g.Hash))
             .ToList();
 
         var items = new List<PlanItem>();
@@ -381,6 +393,12 @@ public sealed class MainViewModel : ObservableObject
         var group = FindGroup(row.GroupId);
         if (group is null) return;
 
+        if (!group.IsVerified)
+        {
+            Status = "该组未做全文件哈希校验，禁止删除";
+            return;
+        }
+
         var targets = group.Files.Where(f => !_deletedPaths.Contains(f.FullPath)).ToList();
         if (targets.Count == 0)
         {
@@ -426,6 +444,13 @@ public sealed class MainViewModel : ObservableObject
     private async Task DeleteFileAsync(ResultRow row)
     {
         if (row is null || row.IsGroupHeader || row.IsDeleted) return;
+
+        var group = FindGroup(row.GroupId);
+        if (group is not null && !group.IsVerified)
+        {
+            Status = "该组未做全文件哈希校验，禁止删除";
+            return;
+        }
 
         var answer = MessageBox.Show(
             $"将下列文件删除到回收站（可还原）：\n\n{row.Path}",
@@ -528,6 +553,8 @@ public sealed class MainViewModel : ObservableObject
             groupIndex++;
             var band = (groupIndex - 1) % 2;
             var kept = _keptHashes.Contains(group.Hash);
+            var matchKind = group.MatchKind;
+            var verified = group.IsVerified;
             var files = _sortField is null ? group.Files : SortFiles(group.Files).ToList();
 
             rows.Add(new ResultRow
@@ -535,28 +562,34 @@ public sealed class MainViewModel : ObservableObject
                 IsGroupHeader = true,
                 GroupId = group.Id,
                 IsKept = kept,
+                IsVerified = verified,
                 ColorIndex = band,
                 HeaderText = kept
                     ? $"组 #{group.Id} · 已保留（{group.Files.Count} 个文件）"
-                    : $"组 #{group.Id} · {group.Files.Count} 个副本 · 可释放 {SizeFormatter.Format(group.WasteBytes)}"
+                    : matchKind == GroupMatchKind.Exact
+                        ? $"组 #{group.Id} · {group.Files.Count} 个副本 · 可释放 {SizeFormatter.Format(group.WasteBytes)}"
+                        : matchKind == GroupMatchKind.NameSimilar
+                            ? $"组 #{group.Id} · 疑似同源（名称相似，{group.Files.Count} 个文件）· 仅提示"
+                            : $"组 #{group.Id} · {group.Files.Count} 个副本 · 未确认（仅按大小）"
             });
 
             for (var i = 0; i < files.Count; i++)
             {
                 var deleted = _deletedPaths.Contains(files[i].FullPath);
-                rows.Add(CreateFileRow(files[i], group.Id, i + 1, band, kept || i == 0, kept, deleted));
+                rows.Add(CreateFileRow(files[i], group.Id, i + 1, band, kept || i == 0, kept, matchKind, deleted));
             }
         }
 
         Rows = rows;
     }
 
-    private static ResultRow CreateFileRow(FileEntry file, int groupId, int index, int band, bool keep, bool isKept, bool deleted)
+    private static ResultRow CreateFileRow(FileEntry file, int groupId, int index, int band, bool keep, bool isKept, GroupMatchKind matchKind, bool deleted)
         => new()
         {
             GroupId = groupId,
             Index = index,
             IsKept = isKept,
+            IsVerified = matchKind == GroupMatchKind.Exact,
             ColorIndex = band,
             Name = file.Name,
             Path = file.FullPath,
@@ -565,7 +598,13 @@ public sealed class MainViewModel : ObservableObject
             SizeText = SizeFormatter.Format(file.Size),
             ModifiedText = file.Modified.ToString("yy-MM-dd HH:mm"),
             IsDeleted = deleted,
-            ActionText = deleted ? "已删除" : keep ? "保留" : "移出"
+            ActionText = deleted
+                ? "已删除"
+                : matchKind == GroupMatchKind.NameSimilar
+                    ? "疑似"
+                    : matchKind == GroupMatchKind.SizeOnly
+                        ? "未确认"
+                        : keep ? "保留" : "移出"
         };
 
     /// <summary>按字段对组排序，组内文件保持连续，不会被拆散。</summary>
@@ -626,6 +665,47 @@ public sealed class MainViewModel : ObservableObject
         {
             UseShellExecute = true
         });
+    }
+
+    /// <summary>打开参数设置窗口，按类型调整判重条件。</summary>
+    private void OpenSettings()
+    {
+        var window = new SettingsWindow(Settings) { Owner = Application.Current.MainWindow };
+        if (window.ShowDialog() == true)
+        {
+            Status = "参数已保存，重新扫描后生效";
+        }
+    }
+
+    private bool TryGetRoots(out List<string> roots)
+    {
+        roots = Roots.Where(r => Directory.Exists(r)).ToList();
+
+        if (roots.Count == 0)
+        {
+            Status = "请先添加可用的扫描目录";
+            return false;
+        }
+
+        return true;
+    }
+
+    private void OpenRuleDelete()
+    {
+        if (!TryGetRoots(out var roots)) return;
+        new RuleDeleteWindow(roots) { Owner = Application.Current.MainWindow }.ShowDialog();
+    }
+
+    private void OpenEmptyFolder()
+    {
+        if (!TryGetRoots(out var roots)) return;
+        new EmptyFolderWindow(roots) { Owner = Application.Current.MainWindow }.ShowDialog();
+    }
+
+    private void OpenRename()
+    {
+        if (!TryGetRoots(out var roots)) return;
+        new RenameWindow(roots) { Owner = Application.Current.MainWindow }.ShowDialog();
     }
 
     private void AddRoots()

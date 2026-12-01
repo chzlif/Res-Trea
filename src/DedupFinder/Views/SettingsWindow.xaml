@@ -1,0 +1,155 @@
+<Window x:Class="DedupFinder.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="参数设置" Height="680" Width="720"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
+        Background="#FFFFFF" FontFamily="Microsoft YaHei UI" FontSize="13">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </Window.Resources>
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="各类型判重条件" FontSize="15" FontWeight="SemiBold"/>
+
+        <TextBlock Grid.Row="1" Margin="0,6,0,12" TextWrapping="Wrap" Foreground="#6B7280"
+                   Text="不同类型可使用不同的判重条件。大小分组始终启用；关闭「全文件哈希」后仅按大小分组，结果标记「未确认」且禁止删除。"/>
+
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <Border BorderBrush="#DCDFE4" BorderThickness="1" CornerRadius="4">
+                    <StackPanel>
+                        <!-- 表头 -->
+                        <Border Background="#F4F6F8" Padding="12,7" CornerRadius="3,3,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="90"/>
+                                    <ColumnDefinition Width="120"/>
+                                    <ColumnDefinition Width="100"/>
+                                    <ColumnDefinition Width="110"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="文件类型" Foreground="#6B7280"/>
+                                <TextBlock Grid.Column="1" Text="参与判重" Foreground="#6B7280" HorizontalAlignment="Center"
+                                           ToolTip="取消勾选后该类型完全跳过：不枚举文件、不参与判重"/>
+                                <TextBlock Grid.Column="2" Text="最小大小(KB)" Foreground="#6B7280" HorizontalAlignment="Center"
+                                           ToolTip="小于该值的文件直接忽略；0 表示不限制"/>
+                                <TextBlock Grid.Column="3" Text="快速预筛" Foreground="#6B7280" HorizontalAlignment="Center"
+                                           ToolTip="先比对文件头尾各 64KB 的采样哈希，采样一致的候选才进入全文件哈希。只提升速度，不影响准确性"/>
+                                <TextBlock Grid.Column="4" Text="全文件哈希" Foreground="#6B7280" HorizontalAlignment="Center"
+                                           ToolTip="对候选做完整 SHA-256 比对，内容完全一致才判定重复；关闭后仅按大小分组，结果标「未确认」且禁止删除"/>
+                            </Grid>
+                        </Border>
+
+                        <ItemsControl ItemsSource="{Binding Types}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="#EEF0F3" BorderThickness="0,1,0,0" Padding="12,8">
+                                        <StackPanel>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="90"/>
+                                                    <ColumnDefinition Width="120"/>
+                                                    <ColumnDefinition Width="100"/>
+                                                    <ColumnDefinition Width="110"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+
+                                                <CheckBox Grid.Column="1" IsChecked="{Binding IsEnabled}"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+                                                <TextBox Grid.Column="2" Text="{Binding MinSizeKb, UpdateSourceTrigger=PropertyChanged}"
+                                                         Width="80" Height="24" HorizontalAlignment="Center"
+                                                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+
+                                                <CheckBox Grid.Column="3" IsChecked="{Binding UseQuickHash}"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+                                                <CheckBox Grid.Column="4" IsChecked="{Binding UseFullHash}"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Grid>
+
+                                            <!-- 视频专属：按名称判重参数 -->
+                                            <Border Visibility="{Binding SupportsNameMatch, Converter={StaticResource BoolToVis}}"
+                                                    Margin="0,8,0,0" Padding="10,6" Background="#F8FAFC" CornerRadius="4">
+                                                <WrapPanel>
+                                                    <CheckBox Content="按名称判重（疑似同源）"
+                                                              IsChecked="{Binding UseNameMatch}" VerticalAlignment="Center"
+                                                              ToolTip="按文件名识别疑似同一视频，命中结果标记「疑似同源」，仅提示、禁止删除"/>
+
+                                                    <TextBlock Text="匹配方式" Margin="16,0,6,0"
+                                                               VerticalAlignment="Center" Foreground="#6B7280"/>
+                                                    <ComboBox ItemsSource="{Binding ModeOptions}" DisplayMemberPath="Text"
+                                                              SelectedValuePath="Mode" SelectedValue="{Binding NameMode}"
+                                                              Width="204" Height="24" VerticalAlignment="Center"
+                                                              ToolTip="名称相同：去扩展名后完全一致（忽略大小写）&#10;名称包含：一方名称包含另一方（忽略大小写）&#10;去特殊字符后包含：转小写、去括号/分辨率/编码等噪声后一方包含另一方&#10;去特殊字符后相似度：对归一化名称计算 2-gram 相似度，达到阈值即匹配"/>
+
+                                                    <TextBlock Text="相似度阈值" Margin="16,0,6,0" VerticalAlignment="Center"
+                                                               Foreground="#6B7280"
+                                                               Visibility="{Binding ShowSimilarityThreshold, Converter={StaticResource BoolToVis}}"/>
+                                                    <TextBox Text="{Binding NameSimilarityPercent, UpdateSourceTrigger=PropertyChanged}"
+                                                             Width="52" Height="24" HorizontalContentAlignment="Center"
+                                                             VerticalContentAlignment="Center"
+                                                             Visibility="{Binding ShowSimilarityThreshold, Converter={StaticResource BoolToVis}}"
+                                                             ToolTip="仅「相似度匹配」方式使用：2-gram 相似度达到该百分比即视为同源"/>
+                                                    <TextBlock Text="%" Margin="4,0,0,0" VerticalAlignment="Center"
+                                                               Foreground="#6B7280"
+                                                               Visibility="{Binding ShowSimilarityThreshold, Converter={StaticResource BoolToVis}}"/>
+
+                                                    <TextBlock Text="仅提示，禁止删除" Margin="16,0,0,0"
+                                                               VerticalAlignment="Center" Foreground="#9CA3AF"/>
+                                                </WrapPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- 参数说明 -->
+                <StackPanel Margin="0,14,0,0">
+                    <TextBlock Text="参数说明" FontWeight="SemiBold"/>
+                    <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#6B7280" LineHeight="20"
+                               Text="参与判重：取消勾选后该类型完全跳过，不枚举、不判重。&#10;最小大小：小于该值的文件直接忽略，0 表示不限制。&#10;快速预筛：先比对文件头尾各 64KB 的采样哈希，采样一致的候选才进入全文件哈希；只提升速度，不影响准确性。&#10;全文件哈希：对候选做完整 SHA-256 比对，内容完全一致才判定重复；关闭后仅按大小分组，结果标记「未确认」且禁止删除。&#10;按名称判重（仅视频）：按文件名识别疑似同一视频，命中结果标记「疑似同源」；疑似同源与未确认组均禁止删除。"/>
+                </StackPanel>
+
+                <!-- 当前判定规则（随参数实时变化） -->
+                <Border Margin="0,14,0,0" Background="#F8FAFC" BorderBrush="#E5E7EB" BorderThickness="1"
+                        CornerRadius="4" Padding="10,8">
+                    <StackPanel>
+                        <TextBlock Text="当前参数下的判重规则" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding RuleSummary}" TextWrapping="Wrap" Foreground="#374151"
+                                   LineHeight="20" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Margin="0,10,0,0" Foreground="#9CA3AF"
+                           Text="提示：修改后需重新扫描才会生效。"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Row="3" Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <Button Content="恢复默认" Click="OnResetDefaults" Padding="14,4"/>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <Button Content="取消" IsCancel="True" Padding="20,4" MinWidth="80" Margin="0,0,8,0"/>
+                <Button Content="确定" IsDefault="True" Click="OnConfirm" Padding="20,4" MinWidth="80"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

@@ -77,10 +77,20 @@
                         Width="28" Height="26" Padding="0" Margin="0,0,4,0"
                         FontFamily="Segoe MDL2 Assets" FontSize="14"/>
                 <Button Content="&#xE711;" Command="{Binding CancelCommand}" ToolTip="取消"
+                        Width="28" Height="26" Padding="0" Margin="0,0,4,0"
+                        FontFamily="Segoe MDL2 Assets" FontSize="14"/>
+                <Button Content="&#xE713;" Command="{Binding OpenSettingsCommand}" ToolTip="参数设置"
                         Width="28" Height="26" Padding="0" Margin="0,0,12,0"
                         FontFamily="Segoe MDL2 Assets" FontSize="14"/>
                 <Button Content="删除重复文件" Command="{Binding DeleteDuplicatesCommand}" Margin="8,0,0,0" Padding="14,3"/>
                 <Button Content="打开隔离区" Command="{Binding OpenQuarantineCommand}" Margin="8,0,0,0" Padding="14,3"/>
+                <Menu Margin="6,0,0,0" VerticalAlignment="Center" Background="Transparent" Padding="0">
+                    <MenuItem Header="工具" Padding="10,2">
+                        <MenuItem Header="规则删除…" Command="{Binding OpenRuleDeleteCommand}"/>
+                        <MenuItem Header="空文件夹清理…" Command="{Binding OpenEmptyFolderCommand}"/>
+                        <MenuItem Header="批量重命名…" Command="{Binding OpenRenameCommand}"/>
+                    </MenuItem>
+                </Menu>
             </StackPanel>
         </Grid>
 
@@ -241,6 +251,12 @@
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding ActionText}" Value="保留">
                                                 <Setter Property="Foreground" Value="#2563EB"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding ActionText}" Value="未确认">
+                                                <Setter Property="Foreground" Value="#B45309"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding ActionText}" Value="疑似">
+                                                <Setter Property="Foreground" Value="#B45309"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>

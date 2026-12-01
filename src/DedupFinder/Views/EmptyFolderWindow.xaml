@@ -1,0 +1,58 @@
+<Window x:Class="DedupFinder.Views.EmptyFolderWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="空文件夹清理" Height="360" Width="600"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
+        Background="#FFFFFF" FontFamily="Microsoft YaHei UI" FontSize="13">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="空文件夹清理" FontSize="15" FontWeight="SemiBold"/>
+        <TextBlock Grid.Row="1" Margin="0,6,0,14" Foreground="#6B7280" TextWrapping="Wrap"
+                   Text="自底向上检测扫描目录下的空文件夹，预览确认后移入回收站。扫描根与盘符根不会被处理。"/>
+
+        <StackPanel Grid.Row="2">
+            <TextBlock Text="忽略以下内容（视为空）" Foreground="#6B7280" Margin="0,0,0,8"/>
+            <StackPanel Orientation="Horizontal">
+                <CheckBox Content="thumbs.db" IsChecked="{Binding Options.IgnoreThumbsDb}"/>
+                <CheckBox Content="desktop.ini" IsChecked="{Binding Options.IgnoreDesktopIni}" Margin="16,0,0,0"/>
+                <CheckBox Content="隐藏文件" IsChecked="{Binding Options.IgnoreHidden}" Margin="16,0,0,0"/>
+                <CheckBox Content="系统文件" IsChecked="{Binding Options.IgnoreSystem}" Margin="16,0,0,0"/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                <TextBlock Text="最小深度" VerticalAlignment="Center"/>
+                <TextBox Width="60" Margin="8,0,8,0" Height="24" VerticalContentAlignment="Center"
+                         HorizontalContentAlignment="Center"
+                         Text="{Binding Options.MinDepth, UpdateSourceTrigger=PropertyChanged}"/>
+                <TextBlock Text="只处理深度大于该值的目录（1 = 保护扫描根的直接子目录）"
+                           VerticalAlignment="Center" Foreground="#9CA3AF"/>
+            </StackPanel>
+
+            <Border Background="#F8FAFC" BorderBrush="#E5E7EB" BorderThickness="1" CornerRadius="4"
+                    Padding="10,8" Margin="0,16,0,0">
+                <TextBlock TextWrapping="Wrap" Foreground="#6B7280"
+                           Text="判定规则：目录内没有任何未被忽略的文件，且所有子目录也都为空时，才视为空文件夹。执行时会再次复核，已变非空的目录自动跳过。"/>
+            </Border>
+        </StackPanel>
+
+        <Grid Grid.Row="3" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding Status}" Foreground="#6B7280" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button Content="关闭" IsCancel="True" Padding="18,4" MinWidth="80"/>
+                <Button Content="预览并执行" Command="{Binding PreviewCommand}"
+                        Padding="18,4" MinWidth="100" Margin="8,0,0,0"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

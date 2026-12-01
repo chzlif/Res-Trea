@@ -26,6 +26,9 @@ public sealed class ResultRow
     /// <summary>该文件所在组是否已标记保留，驱动保留组特殊背景色。</summary>
     public bool IsKept { get; init; }
 
+    /// <summary>该组是否经过全文件哈希确认。</summary>
+    public bool IsVerified { get; init; } = true;
+
     public FileKind Kind { get; init; }
 
     public long Size { get; init; }

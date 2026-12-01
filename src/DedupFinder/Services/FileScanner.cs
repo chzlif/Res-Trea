@@ -17,9 +17,8 @@ public static class FileScanner
 
     public static IEnumerable<FileEntry> Enumerate(
         IEnumerable<string> roots,
-        long minSizeBytes,
-        CancellationToken token,
-        ISet<FileKind>? allowedKinds = null)
+        DedupSettings settings,
+        CancellationToken token)
     {
         var options = new EnumerationOptions
         {
@@ -39,9 +38,10 @@ public static class FileScanner
 
                 if (IsExcluded(path)) continue;
 
-                // 先按扩展名分类，未选中的类型直接跳过，不读取元数据
+                // 先按扩展名分类，未启用判重的类型直接跳过，不读取元数据
                 var kind = FileKindClassifier.Classify(path);
-                if (allowedKinds is not null && !allowedKinds.Contains(kind)) continue;
+                var typeOptions = settings.Get(kind);
+                if (!typeOptions.IsEnabled) continue;
 
                 FileInfo info;
                 try
@@ -54,7 +54,7 @@ public static class FileScanner
                 }
 
                 var size = info.Length;
-                if (size < minSizeBytes) continue;
+                if (size < typeOptions.MinSizeBytes) continue;
 
                 yield return new FileEntry(
                     path,
@@ -62,6 +62,50 @@ public static class FileScanner
                     size,
                     info.LastWriteTime,
                     kind);
+            }
+        }
+    }
+
+    /// <summary>枚举扫描根下的全部文件（供规则删除、批量重命名等工具使用）。</summary>
+    public static IEnumerable<FileEntry> EnumerateAll(
+        IEnumerable<string> roots,
+        bool recursive,
+        CancellationToken token)
+    {
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = recursive,
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.ReparsePoint,
+            ReturnSpecialDirectories = false
+        };
+
+        foreach (var root in roots)
+        {
+            if (!Directory.Exists(root)) continue;
+
+            foreach (var path in Directory.EnumerateFiles(root, "*", options))
+            {
+                token.ThrowIfCancellationRequested();
+
+                if (IsExcluded(path)) continue;
+
+                FileInfo info;
+                try
+                {
+                    info = new FileInfo(path);
+                }
+                catch
+                {
+                    continue;
+                }
+
+                yield return new FileEntry(
+                    path,
+                    info.Name,
+                    info.Length,
+                    info.LastWriteTime,
+                    FileKindClassifier.Classify(path));
             }
         }
     }
