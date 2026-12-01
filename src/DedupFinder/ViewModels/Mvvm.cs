@@ -23,8 +23,7 @@ public abstract class ObservableObject : INotifyPropertyChanged
 
 public sealed class RelayCommand<T> : ICommand
 {
-    private readonly Action<T>? _action;
-    private readonly Func<T, Task>? _asyncAction;
+    private readonly Action<T> _action;
     private readonly Func<T, bool>? _canExecute;
 
     public RelayCommand(Action<T> action, Func<T, bool>? canExecute = null)
@@ -33,28 +32,9 @@ public sealed class RelayCommand<T> : ICommand
         _canExecute = canExecute;
     }
 
-    public RelayCommand(Func<T, Task> asyncAction, Func<T, bool>? canExecute = null)
-    {
-        _asyncAction = asyncAction;
-        _canExecute = canExecute;
-    }
+    public bool CanExecute(object? parameter) => _canExecute?.Invoke((T)parameter!) ?? true;
 
-    public bool CanExecute(object? parameter)
-        => parameter is T value && (_canExecute?.Invoke(value) ?? true);
-
-    public async void Execute(object? parameter)
-    {
-        if (parameter is not T value) return;
-
-        if (_asyncAction is not null)
-        {
-            await _asyncAction(value);
-        }
-        else
-        {
-            _action?.Invoke(value);
-        }
-    }
+    public void Execute(object? parameter) => _action((T)parameter!);
 
     public event EventHandler? CanExecuteChanged
     {
